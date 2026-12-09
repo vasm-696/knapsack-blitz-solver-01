@@ -130,13 +130,18 @@ def _solve_case(a, p, n_items, W):
     tot_w = 0
     tot_v = 0
     end = p + 2 * n_items
+    # Bind the append methods once: this scan touches every item of
+    # every case, so skipping the per-item attribute lookups is a free
+    # win.  The filtering itself is unchanged.
+    ws_append = ws.append
+    vs_append = vs.append
     for i in range(p, end, 2):
         w = a[i]
         if w <= W:
             v = a[i + 1]
             if v:
-                ws.append(w)
-                vs.append(v)
+                ws_append(w)
+                vs_append(v)
                 tot_w += w
                 tot_v += v
     if not ws:
