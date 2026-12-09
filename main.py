@@ -12,6 +12,8 @@ bounds in RULES.txt):
   * n * total value small (DP over value) -> DP on min weight per value
   * n <= 30 and both DPs too big    -> meet in the middle with a
                                        Pareto-pruned subset frontier
+  * no DP bound holds (outside the rules' guarantees) -> exact Pareto
+    frontier DP, so the program still answers instead of failing
 
 Items of value 0 and items heavier than W never help and are dropped
 first.  The capacity DP is capped at min(W, total usable weight).
@@ -23,6 +25,9 @@ from bisect import bisect_right
 # Use meet-in-the-middle once the cheaper DP would cost more than this
 # many cells; below it the DP is faster, above it the frontier wins.
 _MITM_CELLS = 400000
+# Never build a DP bigger than the rules' own bound: beyond this the
+# case meets no DP bound, so fall back to the Pareto frontier instead.
+_MAX_DP_CELLS = 2000000
 
 
 def _dp_capacity(ws, vs, W):
@@ -46,6 +51,25 @@ def _dp_value(ws, vs, total_v, W):
         if dp[v] <= W:
             return v
     return 0
+
+
+def _frontier(ws, vs, W):
+    """Exact Pareto-frontier DP (last resort for a case that meets no DP
+    bound).  Keeps only (weight, value) pairs no other pair beats."""
+    fr = [(0, 0)]
+    for w, v in zip(ws, vs):
+        cand = [(a + w, b + v) for a, b in fr if a + w <= W]
+        if not cand:
+            continue
+        merged = sorted(fr + cand)
+        pruned = []
+        best = -1
+        for a, b in merged:
+            if b > best:
+                best = b
+                pruned.append((a, b))
+        fr = pruned
+    return fr[-1][1] if fr else 0
 
 
 def _mitm(ws, vs, W):
@@ -123,8 +147,12 @@ def _solve_case(a, p, n_items, W):
     if n <= 30 and min(cost_cap, cost_val) > _MITM_CELLS:
         return _mitm(ws, vs, W), end
     if cost_cap <= cost_val:
-        return _dp_capacity(ws, vs, cap), end
-    return _dp_value(ws, vs, tot_v, W), end
+        if cost_cap <= _MAX_DP_CELLS:
+            return _dp_capacity(ws, vs, cap), end
+    elif cost_val <= _MAX_DP_CELLS:
+        return _dp_value(ws, vs, tot_v, W), end
+    # No DP bound holds (outside the rules' guarantees): exact fallback.
+    return _frontier(ws, vs, W), end
 
 
 def main():
