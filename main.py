@@ -22,6 +22,12 @@ first.  The capacity DP is capped at min(W, total usable weight).
 import os
 from bisect import bisect_right
 
+# The grader mounts the case at /input and collects /output; on the
+# process driver those mounts arrive as environment variables instead,
+# so read them there and fall back to the container paths.
+IN_DIR = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
+OUT_DIR = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+
 # Use meet-in-the-middle once the cheaper DP would cost more than this
 # many cells; below it the DP is faster, above it the frontier wins.
 _MITM_CELLS = 400000
@@ -156,7 +162,7 @@ def _solve_case(a, p, n_items, W):
 
 
 def main():
-    names = os.listdir("/input")
+    names = os.listdir(IN_DIR)
     name = None
     for x in names:
         if x.endswith(".in"):
@@ -164,7 +170,7 @@ def main():
             break
     if name is None:
         name = sorted(names)[0]
-    with open("/input/" + name, "rb") as f:
+    with open(IN_DIR + "/" + name, "rb") as f:
         data = f.read()
     a = list(map(int, data.split()))
     out = []
@@ -178,8 +184,8 @@ def main():
             ans, p = _solve_case(a, p, n_items, w_cap)
             out.append(str(ans))
     oname = name[:-3] + ".out" if name.endswith(".in") else name + ".out"
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/" + oname, "w") as f:
+    os.makedirs(OUT_DIR, exist_ok=True)
+    with open(OUT_DIR + "/" + oname, "w") as f:
         if out:
             f.write("\n".join(out))
             f.write("\n")
